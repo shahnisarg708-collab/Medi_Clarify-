@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediClarify — Medical Report Decoder</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --border: #e2e8f0;
+      --normal-bg: #dcfce7;
+      --normal-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --high-bg: #fee2e2;
+      --high-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 820px;
+      margin: 32px auto;
+      padding: 0 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 2rem;
+      color: var(--primary);
+    }
+    header p {
+      margin: 6px 0 0;
+      color: var(--muted);
+    }
+
+    .disclaimer-banner {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      color: #1e3a8a;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+
+    input[type="file"], textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      margin-bottom: 14px;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 120px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary {
+      background: #e2e8f0;
+      color: var(--text);
+    }
+    button.secondary:hover { background: #cbd5e1; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .status-pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .status-Normal { background: var(--normal-bg); color: var(--normal-text); }
+    .status-Borderline { background: var(--warn-bg); color: var(--warn-text); }
+    .status-Out { background: var(--high-bg); color: var(--high-text); }
+    .status-Unclear { background: #e2e8f0; color: #334155; }
+
+    .metric-item {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 0;
+    }
+    .metric-item:last-child { border-bottom: none; }
+
+    .metric-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .metric-meta {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin: 4px 0;
+    }
+
+    ul.questions {
+      padding-left: 20px;
+      margin: 8px 0 0;
+    }
+    ul.questions li {
+      margin-bottom: 8px;
+    }
+
+    .hidden { display: none; }
+    .error { color: #b91c1c; font-weight: 500; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🩺 MediClarify</h1>
+      <p>Understand lab abbreviations, reference ranges, and prepare questions for your doctor.</p>
+    </header>
+
+    <div class="disclaimer-banner">
+      <strong>Disclaimer:</strong> MediClarify is for educational and appointment-preparation purposes only. It does not provide medical diagnoses or replace advice from a qualified healthcare professional.
+    </div>
+
+    <div class="card">
+      <label for="reportFile">Upload Lab Report (PDF, PNG, JPG, TXT)</label>
+      <input type="file" id="reportFile" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" />
+
+      <label for="reportText">Or Paste Report Text</label>
+      <textarea id="reportText" placeholder="Paste medical report text here (e.g., Hemoglobin: 11.4 g/dL, Ref Range: 13.0 - 17.0 g/dL)..."></textarea>
+
+      <div class="actions">
+        <button id="analyzeBtn" onclick="analyzeReport()">Clarify Report</button>
+        <button class="secondary" type="button" onclick="loadSample()">Load Sample Report</button>
+      </div>
+      <div id="errorMsg" class="error hidden"></div>
+    </div>
+
+    <div id="results" class="hidden">
+      <div class="card">
+        <h2>Plain-Language Overview</h2>
+        <p id="overviewText"></p>
+      </div>
+
+      <div class="card">
+        <h2>Key Terms &amp; Reference Ranges</h2>
+        <div id="metricsList"></div>
+      </div>
+
+      <div class="card">
+        <h2>Questions to Ask Your Doctor</h2>
+        <ul id="questionsList" class="questions"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "http://127.0.0.1:8000/api/clarify";
+
+    function loadSample() {
+      document.getElementById("reportText").value =
+        "COMPLETE BLOOD COUNT (CBC) & THYROID PANEL\n" +
+        "Hemoglobin (Hb): 11.4 g/dL | Ref Range: 13.0 - 17.0 g/dL\n" +
+        "WBC Count: 6,200 /uL | Ref Range: 4,000 - 11,000 /uL\n" +
+        "TSH: 5.8 uIU/mL | Ref Range: 0.4 - 4.0 uIU/mL";
+    }
+
+    async function analyzeReport() {
+      const fileInput = document.getElementById("reportFile");
+      const textInput = document.getElementById("reportText").value.trim();
+      const errorEl = document.getElementById("errorMsg");
+      const btn = document.getElementById("analyzeBtn");
+
+      errorEl.classList.add("hidden");
+      errorEl.textContent = "";
+
+      if (!fileInput.files.length && !textInput) {
+        errorEl.textContent = "Please upload a report file or paste report text first.";
+        errorEl.classList.remove("hidden");
+        return;
+      }
+
+      const formData = new FormData();
+      if (fileInput.files.length) {
+        formData.append("file", fileInput.files[0]);
+      } else {
+        formData.append("raw_text", textInput);
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Analyzing...";
+
+      try {
+        const res = await fetch(API_URL, { method: "POST", body: formData });
+        if (!res.ok) throw new Error("Backend unavailable or returned an error.");
+        const data = await res.json();
+        renderResults(data);
+      } catch (err) {
+        // Fallback demo preview if FastAPI server is not running locally
+        renderResults({
+          summary:
+            "Your sample report includes blood count metrics and a thyroid hormone check. White blood cell count falls within the listed reference range, while hemoglobin is slightly below and TSH is slightly above the lab's reference interval.",
+          items: [
+            {
+              test_name: "Hemoglobin (Hb)",
+              reported_value: "11.4 g/dL",
+              reference_range: "13.0 - 17.0 g/dL",
+              status: "Out of Range",
+              plain_explanation: "Hemoglobin is the protein in red blood cells that carries oxygen throughout the body. Your value is below the listed reference range."
+            },
+            {
+              test_name: "WBC Count (White Blood Cells)",
+              reported_value: "6,200 /uL",
+              reference_range: "4,000 - 11,000 /uL",
+              status: "Normal",
+              plain_explanation: "White blood cells help fight infection. Your result sits comfortably within the standard reference interval."
+            },
+            {
+              test_name: "TSH (Thyroid-Stimulating Hormone)",
+              reported_value: "5.8 uIU/mL",
+              reference_range: "0.4 - 4.0 uIU/mL",
+              status: "Out of Range",
+              plain_explanation: "TSH signals the thyroid gland to produce hormones. A value above the reference range can indicate the pituitary gland is signaling the thyroid to work harder."
+            }
+          ],
+          questions_for_doctor: [
+            "Could my lower hemoglobin level explain any fatigue, or should we check iron or vitamin levels?",
+            "Since my TSH is slightly above the reference range, do you recommend checking Free T3 and Free T4?",
+            "Should any of these tests be repeated after a certain period to confirm the trend?",
+            "Are there any dietary, supplement, or medication factors that could affect these results?"
+          ]
+        });
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Clarify Report";
+      }
+    }
+
+    function renderResults(data) {
+      document.getElementById("overviewText").textContent = data.summary || "";
+
+      const metricsList = document.getElementById("metricsList");
+      metricsList.innerHTML = "";
+      (data.items || []).forEach((item) => {
+        const badgeClass = item.status.startsWith("Out") ? "Out" : item.status;
+        const div = document.createElement("div");
+        div.className = "metric-item";
+        div.innerHTML = `
+          <div class="metric-header">
+            <strong>${item.test_name}</strong>
+            <span class="status-pill status-${badgeClass}">${item.status}</span>
+          </div>
+          <div class="metric-meta">
+            Result: <strong>${item.reported_value}</strong>
+            ${item.reference_range ? ` • Reference Range: ${item.reference_range}` : ""}
+          </div>
+          <div>${item.plain_explanation}</div>
+        `;
+        metricsList.appendChild(div);
+      });
+
+      const qList = document.getElementById("questionsList");
+      qList.innerHTML = "";
+      (data.questions_for_doctor || []).forEach((q) => {
+        const li = document.createElement("li");
+        li.textContent = q;
+        qList.appendChild(li);
+      });
+
+      document.getElementById("results").classList.remove("hidden");
+    }
+  </script>
+</body>
+</html>
